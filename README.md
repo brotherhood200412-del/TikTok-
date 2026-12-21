@@ -14,6 +14,20 @@ Zu jedem Video gibt es dazu:
 - `*_cover.png` – Titelbild für TikTok
 - `*_caption.txt` – Beschreibung mit Hashtags zum Reinkopieren
 
+## NEU: Story-Reels (mit eigener Stimme)
+
+Wahre Geschichten als gezeichnete Kino-Szenen, auf Englisch, mit Wort-für-Wort-Untertiteln, Soundeffekten und Musik. Alles selbst erzeugt, ohne fremde Clips.
+
+| Datei | Inhalt |
+|---|---|
+| `videos/27_fell_from_the_sky.mp4` | The Girl Who Fell From the Sky: Juliane Koepcke, LANSA-Flug 508, 24.12.1971. Fassung ohne Sprecher zum Einsprechen (42 s) |
+
+```bash
+python3 generator/story_video.py skripte/stories/27_fell_from_the_sky.json
+```
+Für die Fassung mit Sprecher in der JSON `"voice"` (Pfad zur Aufnahme) und `"words"` (Start/Ende je Wort in Sekunden) eintragen.
+Szenen, Effekte und Untertitel richten sich dann nach der Stimme, und die Musik wird darunter automatisch leiser. Zusätzlich nötig: Node mit Playwright.
+
 ## NEU: „Zwei Zimmer“ (ohne Sprecher, ohne Musik)
 
 Zwei gleiche Wohnungen nebeneinander: links ohne Mindset, rechts mit Mindset. Beide bekommen dasselbe Gehalt.
