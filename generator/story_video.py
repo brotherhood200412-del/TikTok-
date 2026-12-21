@@ -202,7 +202,7 @@ def main():
                 "[1:a]volume=0.6[b];[b][k]sidechaincompress=threshold=0.03:ratio=5:attack=15:release=350[d];[v][d]amix=2:normalize=0:duration=shortest,loudnorm=I=-14:TP=-1.5[a]"]
     else:
         cmd += ["-filter_complex", "[1:a]loudnorm=I=-17:TP=-1.5[a]"]
-    subprocess.run(cmd + ["-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", str(N / FPS), "-movflags", "+faststart", out + ".mp4"], check=True)
+    subprocess.run(cmd + ["-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", str(N / FPS), "-movflags", "+faststart", out + ".mp4"], check=True)
     subprocess.run(["node", R, tj, js, "still", "0.12", out + "_cover", "cover"], check=True)
     open(out + "_caption.txt", "w", encoding="utf-8").write(cfg["caption"] + "\n")
     print("Fertig:", out + ".mp4")
