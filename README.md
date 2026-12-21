@@ -20,13 +20,13 @@ Wahre Geschichten als gezeichnete Kino-Szenen, auf Englisch, mit Wort-für-Wort-
 
 | Datei | Inhalt |
 |---|---|
-| `videos/27_fell_from_the_sky.mp4` | The Girl Who Fell From the Sky: Juliane Koepcke, LANSA-Flug 508, 24.12.1971. Fassung ohne Sprecher zum Einsprechen (42 s) |
+| `videos/27_fell_from_the_sky.mp4` | The Girl Who Fell From the Sky: Juliane Koepcke, LANSA-Flug 508, 24.12.1971. Mit eigener Stimme (52 s) |
 
 ```bash
 python3 generator/story_video.py skripte/stories/27_fell_from_the_sky.json
 ```
 Für die Fassung mit Sprecher in der JSON `"voice"` (Pfad zur Aufnahme) und `"words"` (Start/Ende je Wort in Sekunden) eintragen.
-Szenen, Effekte und Untertitel richten sich dann nach der Stimme, und die Musik wird darunter automatisch leiser. Zusätzlich nötig: Node mit Playwright.
+Szenen, Effekte und Untertitel richten sich dann nach der Stimme, und die Musik wird darunter automatisch leiser. Mit `--audio` wird nur der Ton neu gemischt, das Bild bleibt. Zusätzlich nötig: Node mit Playwright.
 
 ## NEU: „Zwei Zimmer“ (ohne Sprecher, ohne Musik)
 

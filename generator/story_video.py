@@ -3,7 +3,8 @@
 Story-Videos (gezeichnete Kino-Szenen, Wort-Untertitel, eigene Soundeffekte und Musik).
 
   python3 generator/story_video.py skripte/stories/27_fell_from_the_sky.json            # ganzes Video
-  python3 generator/story_video.py skripte/stories/27_fell_from_the_sky.json --stills 1,5  # nur Testbilder
+  python3 generator/story_video.py skripte/stories/27_fell_from_the_sky.json --stills 1,5 /tmp/bild  # nur Testbilder
+  python3 generator/story_video.py skripte/stories/27_fell_from_the_sky.json --audio  # nur Ton neu mischen
 
 Mit Sprecher: in der JSON "voice" (Audiodatei) und "words" ([[start, ende], ...] je Wort) eintragen.
 Ohne "words" werden die Wortzeiten geschätzt.
@@ -153,7 +154,7 @@ def soundtrack(T):
         n = int(.22 * SR); fx.add(band(n, 500, 4500, int(q * 100)) * env(n, .015, .05), q, .16, .2 * np.sin(q * 9)); q += .33
     for i in range(4):          # Herzschlag beim Aufwachen
         for o, g in ((0, .6), (.2, .4)):
-            fx.add(boom(50, .08), S[4] + .15 + i * .85 + o, g)
+            fx.add(boom(50, .08), S[4] - .1 + i * .85 + o, g)
     for x in (cut, w(4, 4) - .1, w(4, 6) - .1, S[5], S[6], w(6, 3) - .1, w(6, 6) - .1, w(6, 9) - .1, S[7]):
         fx.add(whoosh(int(x * 50)), x - .3, .22)
     fx.add(boom(44, 1.0), w(8, 5) - .05, .75)
@@ -173,6 +174,44 @@ def soundtrack(T):
     return fx.b + reverb(mu.b, 2.4, .5)
 
 
+def pcm(cmd):
+    raw = subprocess.run(["ffmpeg", "-v", "error"] + cmd + ["-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, "<f4").astype(float)
+
+
+def mix_voice(T, bed, voice, loud=(), gap=13.0, gap_loud=8.0):
+    """Stimme säubern und das Klangbett wortgenau darunter halten.
+    gap = Mindestabstand in dB während der Wörter, gap_loud = an Effektstellen (Donner), zwischen den Wörtern volle Lautstärke."""
+    v = pcm(["-i", voice, "-af", "highpass=f=80,equalizer=f=250:t=q:w=1:g=-1.5,equalizer=f=3500:t=q:w=1:g=2.5,equalizer=f=9000:t=h:w=4000:g=1.5,"
+             "acompressor=threshold=-20dB:ratio=3:attack=6:release=110:makeup=2"])
+    n = len(bed)
+    v = np.pad(v, (0, max(0, n - len(v))))[:n]
+    words = [(w["s"], w["e"], gap_loud if (i, j) in loud else gap) for i, l in enumerate(T["lines"]) for j, w in enumerate(l["words"])]
+    mask = np.zeros(n, bool)
+    for a, b, _ in words:
+        mask[int(a * SR):int(b * SR)] = True
+    lv = 20 * np.log10(np.sqrt((v[mask] ** 2).mean()))
+    hop = SR // 50
+    m = n // hop + 1
+    p = np.pad((bed ** 2).mean(1), (0, m * hop - n)).reshape(m, hop).mean(1)
+    lb = 10 * np.log10(np.convolve(p, np.ones(5) / 5, "same") + 1e-9)
+    g = np.full(m, 0.0)
+    for (_, e, _), (st, _, _) in zip(words, words[1:]):    # kurze Pausen: Musik kommt nur wenig hoch
+        if st - e < .45:
+            i, j = int(e * 50), int(st * 50) + 1
+            g[i:j] = np.minimum(g[i:j], lv - 9 - lb[i:j])
+    for a, b, d in words:           # 80 ms vor bis 60 ms nach jedem Wort absenken
+        i, j = max(0, int((a - .08) * 50)), int((b + .06) * 50) + 1
+        g[i:j] = np.minimum(g[i:j], lv - d - lb[i:j])
+    g = np.convolve(np.pad(np.array([g[max(0, i - 2):i + 3].min() for i in range(m)]), 2, "edge"), np.ones(5) / 5, "valid")
+    gain = 10 ** (np.interp(np.arange(n), np.arange(m) * hop + hop / 2, g) / 20)
+    return v[:, None] + bed * gain[:, None], v, bed * gain[:, None]
+
+
+# Wörter, auf denen ein Effekt knallen darf: (Zeile, Wort)
+LOUD = {(1, 10), (1, 11), (2, 2)}
+
+
 def main():
     path = sys.argv[1]
     cfg = json.load(open(path, encoding="utf-8"))
@@ -187,22 +226,28 @@ def main():
         subprocess.run(["node", R, tj, js, "still", sys.argv[i + 1], sys.argv[i + 2]], check=True); return
     N, k = int(T["dur"] * FPS), os.cpu_count() or 2
     cuts = [N * i // k for i in range(k + 1)]
-    ps = [subprocess.Popen(["node", R, tj, js, str(cuts[i]), str(cuts[i + 1]), f"{tmp}/{i}.mp4"]) for i in range(k)]
+    only_audio = "--audio" in sys.argv    # nur den Ton neu mischen, Bild bleibt
+    ps = [] if only_audio else [subprocess.Popen(["node", R, tj, js, str(cuts[i]), str(cuts[i + 1]), f"{tmp}/{i}.mp4"]) for i in range(k)]
     if any([p.wait() for p in ps]):
         sys.exit("Rendern fehlgeschlagen")
     open(f"{tmp}/l.txt", "w").write("".join(f"file '{tmp}/{i}.mp4'\n" for i in range(k)))
     x = soundtrack(T)
     x = np.tanh(x / np.abs(x).max() * 1.5) * .8
+    if cfg.get("voice"):
+        x = mix_voice(T, x * .7, os.path.join(ROOT, cfg["voice"]), LOUD)[0]
+        x *= .95 / np.abs(x).max()
     with wave.open(f"{tmp}/bed.wav", "wb") as f:
         f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes((x * 32767).astype("<i2").tobytes())
-    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{tmp}/l.txt", "-i", f"{tmp}/bed.wav"]
-    if cfg.get("voice"):        # Stimme säubern, Musik darunter automatisch leiser
-        cmd += ["-i", os.path.join(ROOT, cfg["voice"]), "-filter_complex",
-                "[2:a]aresample=48000,highpass=f=80,afftdn=nf=-28,acompressor=threshold=-20dB:ratio=3:attack=8:release=120,equalizer=f=3500:t=q:w=1:g=2.5,loudnorm=I=-16:TP=-2,aresample=48000,aformat=channel_layouts=stereo,apad,asplit[v][k];"
-                "[1:a]volume=0.6[b];[b][k]sidechaincompress=threshold=0.03:ratio=5:attack=15:release=350[d];[v][d]amix=2:normalize=0:duration=shortest,loudnorm=I=-14:TP=-1.5[a]"]
-    else:
-        cmd += ["-filter_complex", "[1:a]loudnorm=I=-17:TP=-1.5[a]"]
-    subprocess.run(cmd + ["-map", "0:v", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", str(N / FPS), "-movflags", "+faststart", out + ".mp4"], check=True)
+    v = ["-f", "concat", "-safe", "0", "-i", f"{tmp}/l.txt"]
+    enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "22", "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p"]
+    if only_audio:
+        os.replace(out + ".mp4", f"{tmp}/old.mp4")
+        v, enc = ["-i", f"{tmp}/old.mp4"], ["-c:v", "copy"]
+    subprocess.run(["ffmpeg", "-v", "error", "-y"] + v + ["-i", f"{tmp}/bed.wav", "-map", "0:v", "-map", "1:a"] + enc +
+                   ["-af", f"loudnorm=I={-14 if cfg.get('voice') else -17}:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                    "-t", str(N / FPS), "-movflags", "+faststart", out + ".mp4"], check=True)
+    if only_audio:
+        return
     subprocess.run(["node", R, tj, js, "still", "0.12", out + "_cover", "cover"], check=True)
     open(out + "_caption.txt", "w", encoding="utf-8").write(cfg["caption"] + "\n")
     print("Fertig:", out + ".mp4")

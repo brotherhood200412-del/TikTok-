@@ -255,7 +255,7 @@ window.frame = (t, cover) => {
   let i = 0; T.lines.forEach((l, k) => { if (t >= l.s - .12) i = k; }); const a = i ? L(i) - .12 : 0, b = T.lines[i + 1] ? L(i + 1) - .12 : T.dur;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.save(); scenes[i](t, t - a, b - a); c.restore();
   const v = c.createRadialGradient(540, 880, 650, 540, 960, 1250); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,8,.6)'); c.fillStyle = v; c.fillRect(0, 0, W, H); const s = c.createLinearGradient(0, 1130, 0, 1420); s.addColorStop(0, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = s; c.fillRect(0, 1130, W, 800);
-  c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = .09; const n = Math.round(t * 15), q = rng(n), ox = q() * 256 | 0, oy = q() * 256 | 0; c.translate(-ox, -oy); c.fillStyle = c.createPattern(S.grain, 'repeat'); c.fillRect(0, 0, W + 256, H + 256); c.restore();
+  c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = .06; const n = Math.round(t * 15), q = rng(n), ox = q() * 256 | 0, oy = q() * 256 | 0; c.translate(-ox, -oy); c.fillStyle = c.createPattern(S.grain, 'repeat'); c.fillRect(0, 0, W + 256, H + 256); c.restore();
   if (cover) { c.save(); c.textAlign = 'center'; c.lineJoin = 'round'; [['SHE FELL', '#fff', 1230], ['2 MILES', '#ffd23f', 1385]].forEach(([x, k, y]) => { c.font = '170px Black'; c.letterSpacing = '-4px'; c.strokeStyle = 'rgba(4,6,14,.92)'; c.lineWidth = 26; c.strokeText(x, 540, y); c.fillStyle = k; c.fillText(x, 540, y); }); c.restore(); }
   else captions(t);
   label(T.watermark, 540, 1500, 30, .5, '#fff', 'center', 1);
